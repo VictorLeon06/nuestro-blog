@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi Galería de Fotos Interactivas</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #090b12;
+      color: #f3f4f6;
+      min-height: 100vh;
+      padding: 24px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Fondo animado tipo aurora boreal entre rojo y azul */
+    .aurora-bg {
+      position: fixed;
+      inset: -18%;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 65% 45% at 18% 22%, rgba(239, 68, 68, 0.34), transparent 65%),
+        radial-gradient(ellipse 70% 50% at 82% 28%, rgba(37, 99, 235, 0.38), transparent 65%),
+        radial-gradient(ellipse 60% 55% at 50% 78%, rgba(225, 29, 72, 0.28), transparent 70%),
+        radial-gradient(ellipse 75% 45% at 68% 68%, rgba(6, 182, 212, 0.26), transparent 65%),
+        linear-gradient(160deg, #090b12 0%, #120b18 50%, #08101e 100%);
+      filter: blur(48px) saturate(135%);
+      animation: auroraDrift 16s ease-in-out infinite alternate;
+    }
+
+    .aurora-bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 30% 60%, rgba(244, 63, 94, 0.24), transparent 50%),
+        radial-gradient(circle at 75% 20%, rgba(59, 130, 246, 0.28), transparent 52%);
+      animation: auroraPulse 11s ease-in-out infinite alternate-reverse;
+    }
+
+    @keyframes auroraDrift {
+      0% {
+        transform: translate3d(-2%, -2%, 0) scale(1) rotate(0deg);
+      }
+      50% {
+        transform: translate3d(2.5%, 1.5%, 0) scale(1.06) rotate(2deg);
+      }
+      100% {
+        transform: translate3d(-1.5%, 2.5%, 0) scale(1.03) rotate(-2deg);
+      }
+    }
+
+    @keyframes auroraPulse {
+      0% {
+        opacity: 0.72;
+        transform: scale(1);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1.08);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .aurora-bg,
+      .aurora-bg::after {
+        animation: none;
+      }
+    }
+
+    .layout {
+      position: relative;
+      z-index: 1;
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .modes {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mode-btn {
+      background: rgba(24, 28, 42, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #d1d5db;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, #e11d48, #2563eb);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 20px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      background: rgba(20, 24, 36, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 28px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .empty-state h3 {
+      font-size: 1.15rem;
+      color: #ffffff;
+    }
+
+    .empty-state p {
+      font-size: 0.92rem;
+      color: #cbd5e1;
+      max-width: 440px;
+      line-height: 1.45;
+    }
+
+    .card-wrapper {
+      position: relative;
+    }
+
+    .menu-container {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 20;
+    }
+
+    .dots-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #ffffff;
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .dots-btn:hover {
+      background: rgba(30, 41, 59, 0.92);
+      transform: scale(1.05);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: 40px;
+      right: 0;
+      min-width: 132px;
+      background: rgba(20, 24, 36, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 30;
+    }
+
+    .dropdown-menu.open {
+      display: flex;
+    }
+
+    .menu-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 10px;
+      text-align: left;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s ease;
+    }
+
+    .menu-item.edit {
+      color: #e5e7eb;
+    }
+
+    .menu-item.edit:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .menu-item.delete {
+      color: #fca5a5;
+    }
+
+    .menu-item.delete:hover {
+      background: rgba(220, 38, 38, 0.22);
+    }
+
+    .perspective {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      perspective: 1200px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .card {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      -webkit-transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 18px;
+      box-shadow: 0 16px 35px rgba(0, 0, 0, 0.5);
+    }
+
+    .perspective.flip-mode.revealed .card {
+      transform: rotateY(180deg);
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      overflow: hidden;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .face img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .overlay-text {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 22px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .perspective.overlay-mode.revealed .overlay-text {
+      opacity: 1;
+    }
+
+    .back-face {
+      background: linear-gradient(145deg, rgba(159, 18, 57, 0.88), rgba(15, 23, 42, 0.94) 55%, rgba(30, 58, 138, 0.88));
+      transform: rotateY(180deg);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .msg-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .msg-body {
+      font-size: 0.98rem;
+      line-height: 1.45;
+      color: #e5e7eb;
+    }
+
+    .panel {
+      background: rgba(20, 24, 36, 0.76);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    label {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    textarea {
+      width: 100%;
+      background: rgba(12, 15, 24, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: inherit;
+    }
+
+    input[type="text"]:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #f43f5e;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      background: rgba(12, 15, 24, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #9ca3af;
+      border-radius: 10px;
+      padding: 6px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    input[type="file"]::file-selector-button {
+      background: rgba(35, 42, 59, 0.95);
+      color: #f3f4f6;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 7px 12px;
+      margin-right: 10px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    input[type="file"]::file-selector-button:hover {
+      background: rgba(46, 55, 78, 0.95);
+      border-color: #3b82f6;
+    }
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    .submit-btn {
+      background: linear-gradient(135deg, #e11d48, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.2s ease, transform 0.15s ease;
+    }
+
+    .submit-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .secondary-btn {
+      background: rgba(35, 41, 56, 0.9);
+      color: #d1d5db;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(45, 53, 72, 0.95);
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .status-msg {
+      font-size: 0.84rem;
+      line-height: 1.35;
+      padding: 8px 10px;
+      border-radius: 10px;
+      display: none;
+      word-break: break-word;
+    }
+
+    .status-msg.show {
+      display: block;
+    }
+
+    .status-msg.ok {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+    }
+
+    .status-msg.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+    }
+
+    .status-msg.error {
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(20, 24, 36, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="aurora-bg" aria-hidden="true"></div>
+
+  <div class="layout">
+    <div>
+      <div class="top-bar">
+        <p class="hint">Toca o haz clic en cualquier foto para ver o esconder su texto.</p>
+        <div class="modes">
+          <button id="btnFlip" class="mode-btn active" type="button">Giro 3D</button>
+          <button id="btnOverlay" class="mode-btn" type="button">Superposición</button>
+        </div>
+      </div>
+
+      <div id="gallery" class="gallery">
+        <div class="empty-state">
+          <h3>Conectando con la galería...</h3>
+          <p>Cargando fotos compartidas desde la nube.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <form id="addForm" style="display: flex; flex-direction: column; gap: 14px;">
+        <h3>Añadir más fotos desde aquí</h3>
+        <div>
+          <label for="fileInput">Elige una imagen</label>
+          <input id="fileInput" type="file" accept="image/*" required />
+        </div>
+        <div>
+          <label for="titleInput">Título</label>
+          <input id="titleInput" type="text" placeholder="Ej. Recuerdo especial" />
+        </div>
+        <div>
+          <label for="bodyInput">Texto al tocar la foto</label>
+          <textarea id="bodyInput" placeholder="Escribe aquí el mensaje de esta foto..."></textarea>
+        </div>
+        <button id="addSubmitBtn" class="submit-btn" type="submit">Agregar a la galería</button>
+        <div id="statusMsg" class="status-msg" role="status" aria-live="polite"></div>
+      </form>
+
+      <p class="hint">
+        Toca los <strong>⋮</strong> en la esquina superior derecha de cada foto para editarla o borrarla.
+      </p>
+    </div>
+  </div>
+
+  <!-- Modal para editar foto, título y texto -->
+  <div id="editModal" class="modal-backdrop" aria-hidden="true">
+    <form id="editForm" class="modal-box">
+      <h3>Editar foto y texto</h3>
+      <div>
+        <label for="editPhotoInput">Cambiar imagen (opcional)</label>
+        <input id="editPhotoInput" type="file" accept="image/*" />
+      </div>
+      <div>
+        <label for="editTitleInput">Título</label>
+        <input id="editTitleInput" type="text" />
+      </div>
+      <div>
+        <label for="editBodyInput">Texto al tocar la foto</label>
+        <textarea id="editBodyInput"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button id="cancelEditBtn" class="secondary-btn" type="button">Cancelar</button>
+        <button id="saveEditBtn" class="submit-btn" type="submit">Guardar cambios</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      doc,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+    import {
+      getStorage,
+      ref,
+      uploadBytes,
+      getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDdVeG5fNRm2EQoRxTVhKLGByID_yCObNM",
+      authDomain: "miblog-fecf4.firebaseapp.com",
+      projectId: "miblog-fecf4",
+      storageBucket: "miblog-fecf4.firebasestorage.app",
+      messagingSenderId: "1044748600546",
+      appId: "1:1044748600546:web:91ebec6032f10b7982cabb",
+      measurementId: "G-NRQ8N3XD06"
+    };
+
+    // =========================================================================
+    // AGREGA O MODIFICA AQUÍ TUS FOTOS Y TEXTOS DIRECTAMENTE DESDE EL CÓDIGO.
+    // Mantén un "id" único por cada tarjeta para que se actualice sin duplicarse.
+    // =========================================================================
+    const FOTOS_DESDE_CODIGO = [
+      {
+        id: "codigo-foto-1",
+        foto: "imagen1.jpg",
+        titulo: "Título de la foto 1",
+        texto: "Escribe aquí el texto que quieres que salga al tocar la foto 1.",
+        orden: 1
+      },
+      {
+        id: "codigo-foto-2",
+        foto: "imagen2.jpg",
+        titulo: "Título de la foto 2",
+        texto: "Escribe aquí el texto que quieres que salga al tocar la foto 2.",
+        orden: 2
+      },
+      {
+        id: "codigo-foto-3",
+        foto: "la primera.jpg",
+        titulo: "Título de la foto 3",
+        texto: "Edita o agrega más objetos aquí para cambiar la galería desde el código.",
+        orden: 3
+      }
+    ];
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+    const galleryCol = collection(db, "galleryCards");
+
+    const gallery = document.getElementById("gallery");
+    const btnOverlay = document.getElementById("btnOverlay");
+    const btnFlip = document.getElementById("btnFlip");
+    const addForm = document.getElementById("addForm");
+    const fileInput = document.getElementById("fileInput");
+    const titleInput = document.getElementById("titleInput");
+    const bodyInput = document.getElementById("bodyInput");
+    const addSubmitBtn = document.getElementById("addSubmitBtn");
+    const statusMsg = document.getElementById("statusMsg");
+
+    const editModal = document.getElementById("editModal");
+    const editForm = document.getElementById("editForm");
+    const editPhotoInput = document.getElementById("editPhotoInput");
+    const editTitleInput = document.getElementById("editTitleInput");
+    const editBodyInput = document.getElementById("editBodyInput");
+    const cancelEditBtn = document.getElementById("cancelEditBtn");
+    const saveEditBtn = document.getElementById("saveEditBtn");
+
+    let currentMode = "flip-mode";
+    let editingIndex = null;
+    let cardsData = [];
+
+    function showStatus(text, type = "ok") {
+      statusMsg.textContent = text;
+      statusMsg.className = `status-msg show ${type}`;
+    }
+
+    function compressImageToBlob(file, maxDimension = 1280, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith("image/")) {
+          reject(new Error("El archivo seleccionado no es una imagen válida."));
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("No se pudo leer el archivo."));
+
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDimension || height > maxDimension) {
+              if (width >= height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+
+            canvas.toBlob(
+              (blob) => {
+                if (blob) resolve(blob);
+                else resolve(file);
+              },
+              "image/jpeg",
+              quality
+            );
+          };
+
+          img.onerror = () => resolve(file);
+          img.src = event.target.result;
+        };
+
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadPhotoAndGetUrl(file) {
+      const blob = await compressImageToBlob(file);
+      const safeName = (file.name || "foto").replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath = `gallery/${Date.now()}_${safeName}.jpg`;
+      const storageRef = ref(storage, filePath);
+      await uploadBytes(storageRef, blob, { contentType: "image/jpeg" });
+      return await getDownloadURL(storageRef);
+    }
+
+    // Sincroniza las tarjetas definidas en FOTOS_DESDE_CODIGO hacia Firestore
+    async function syncCodeCardsToFirestore() {
+      if (!FOTOS_DESDE_CODIGO.length) return;
+      try {
+        for (let i = 0; i < FOTOS_DESDE_CODIGO.length; i++) {
+          const item = FOTOS_DESDE_CODIGO[i];
+          const docId = item.id || `codigo-foto-${i + 1}`;
+          await setDoc(
+            doc(db, "galleryCards", docId),
+            {
+              foto: item.foto,
+              titulo: item.titulo,
+              texto: item.texto,
+              orden: typeof item.orden === "number" ? item.orden : i + 1,
+              origen: "codigo",
+              actualizadoEn: serverTimestamp()
+            },
+            { merge: true }
+          );
+        }
+      } catch (err) {
+        console.error("Error sincronizando tarjetas del código:", err);
+        showStatus(`No se pudieron sincronizar las fotos del código: ${err.message}`, "error");
+      }
+    }
+
+    function closeAllMenus() {
+      document.querySelectorAll(".dropdown-menu.open").forEach((menu) => {
+        menu.classList.remove("open");
+      });
+    }
+
+    document.addEventListener("click", () => {
+      closeAllMenus();
+    });
+
+    function makeFallbackImage(nombreArchivo) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 600;
+      canvas.height = 750;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 600, 750);
+      grad.addColorStop(0, "#9f1239");
+      grad.addColorStop(0.5, "#0f172a");
+      grad.addColorStop(1, "#1e3a8a");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 600, 750);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 28px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("No se encontró la imagen:", 300, 340);
+
+      ctx.fillStyle = "#fda4af";
+      ctx.font = "22px monospace";
+      ctx.fillText(nombreArchivo, 300, 385);
+
+      return canvas.toDataURL("image/png");
+    }
+
+    function openEditModal(index) {
+      editingIndex = index;
+      const item = cardsData[index];
+      if (!item) return;
+      editPhotoInput.value = "";
+      editTitleInput.value = item.titulo || "";
+      editBodyInput.value = item.texto || "";
+      editModal.classList.add("open");
+      editModal.setAttribute("aria-hidden", "false");
+    }
+
+    function closeEditModal() {
+      editingIndex = null;
+      editModal.classList.remove("open");
+      editModal.setAttribute("aria-hidden", "true");
+    }
+
+    async function deleteCard(index) {
+      const item = cardsData[index];
+      if (!item || !item.id) return;
+      try {
+        await deleteDoc(doc(db, "galleryCards", item.id));
+        showStatus("Foto eliminada.", "ok");
+      } catch (err) {
+        console.error(err);
+        showStatus(`No se pudo borrar: ${err.message}`, "error");
+      }
+    }
+
+    function renderEmptyState() {
+      gallery.innerHTML = `
+        <div class="empty-state">
+          <h3>Aún no hay fotos en la galería</h3>
+          <p>Sube una foto desde el panel de la derecha o agrega elementos en FOTOS_DESDE_CODIGO.</p>
+          <button id="resyncCodeBtn" class="secondary-btn" type="button">Sincronizar fotos del código</button>
+        </div>
+      `;
+      const resyncBtn = document.getElementById("resyncCodeBtn");
+      if (resyncBtn) {
+        resyncBtn.addEventListener("click", syncCodeCardsToFirestore);
+      }
+    }
+
+    function createCardWrapper(item, index) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "card-wrapper";
+
+      const menuContainer = document.createElement("div");
+      menuContainer.className = "menu-container";
+
+      const dotsBtn = document.createElement("button");
+      dotsBtn.type = "button";
+      dotsBtn.className = "dots-btn";
+      dotsBtn.setAttribute("aria-label", "Opciones de la foto");
+      dotsBtn.innerHTML = "&#8942;";
+
+      const dropdown = document.createElement("div");
+      dropdown.className = "dropdown-menu";
+
+      const editItemBtn = document.createElement("button");
+      editItemBtn.type = "button";
+      editItemBtn.className = "menu-item edit";
+      editItemBtn.textContent = "Editar";
+
+      const deleteItemBtn = document.createElement("button");
+      deleteItemBtn.type = "button";
+      deleteItemBtn.className = "menu-item delete";
+      deleteItemBtn.textContent = "Borrar";
+
+      dotsBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = dropdown.classList.contains("open");
+        closeAllMenus();
+        if (!isOpen) dropdown.classList.add("open");
+      });
+
+      editItemBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeAllMenus();
+        openEditModal(index);
+      });
+
+      deleteItemBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeAllMenus();
+        deleteCard(index);
+      });
+
+      dropdown.appendChild(editItemBtn);
+      dropdown.appendChild(deleteItemBtn);
+      menuContainer.appendChild(dotsBtn);
+      menuContainer.appendChild(dropdown);
+
+      const cardBox = document.createElement("div");
+      cardBox.className = `perspective ${currentMode}`;
+      cardBox.setAttribute("role", "button");
+      cardBox.setAttribute("tabindex", "0");
+
+      cardBox.innerHTML = `
+        <div class="card">
+          <div class="face">
+            <img alt="" />
+            <div class="overlay-text">
+              <h2 class="msg-title"></h2>
+              <p class="msg-body"></p>
+            </div>
+          </div>
+          <div class="face back-face">
+            <h2 class="msg-title"></h2>
+            <p class="msg-body"></p>
+          </div>
+        </div>
+      `;
+
+      const img = cardBox.querySelector("img");
+      img.src = item.foto || "";
+      img.alt = item.titulo || "";
+
+      img.addEventListener("error", () => {
+        img.src = makeFallbackImage(item.foto || "imagen");
+      });
+
+      cardBox.querySelectorAll(".msg-title").forEach((el) => {
+        el.textContent = item.titulo || "";
+      });
+
+      cardBox.querySelectorAll(".msg-body").forEach((el) => {
+        el.textContent = item.texto || "";
+      });
+
+      const toggleCard = () => {
+        cardBox.classList.toggle("revealed");
+      };
+
+      cardBox.addEventListener("click", toggleCard);
+      cardBox.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleCard();
+        }
+      });
+
+      wrapper.appendChild(menuContainer);
+      wrapper.appendChild(cardBox);
+
+      return wrapper;
+    }
+
+    function renderGallery() {
+      if (!cardsData.length) {
+        renderEmptyState();
+        return;
+      }
+
+      gallery.innerHTML = "";
+      cardsData.forEach((item, index) => {
+        gallery.appendChild(createCardWrapper(item, index));
+      });
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll(".perspective").forEach((el) => {
+        el.classList.remove("overlay-mode", "flip-mode", "revealed");
+        el.classList.add(currentMode);
+      });
+      btnFlip.classList.toggle("active", mode === "flip-mode");
+      btnOverlay.classList.toggle("active", mode === "overlay-mode");
+    }
+
+    btnFlip.addEventListener("click", () => setMode("flip-mode"));
+    btnOverlay.addEventListener("click", () => setMode("overlay-mode"));
+
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = fileInput.files[0];
+      if (!file) {
+        showStatus("Primero selecciona una imagen.", "warn");
+        return;
+      }
+
+      const titulo = titleInput.value.trim() || "Nueva foto";
+      const texto = bodyInput.value.trim() || "Toca de nuevo para ocultar este texto.";
+
+      addSubmitBtn.disabled = true;
+      addSubmitBtn.textContent = "Subiendo foto...";
+
+      try {
+        const fotoUrl = await uploadPhotoAndGetUrl(file);
+        await addDoc(galleryCol, {
+          foto: fotoUrl,
+          titulo,
+          texto,
+          orden: Date.now(),
+          origen: "web",
+          creadoEn: serverTimestamp()
+        });
+
+        addForm.reset();
+        showStatus("¡Foto subida y sincronizada en tiempo real!", "ok");
+      } catch (err) {
+        console.error(err);
+        showStatus(`Error al subir: ${err.message}`, "error");
+      } finally {
+        addSubmitBtn.disabled = false;
+        addSubmitBtn.textContent = "Agregar a la galería";
+      }
+    });
+
+    editForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (editingIndex === null) return;
+
+      const currentItem = cardsData[editingIndex];
+      if (!currentItem || !currentItem.id) return;
+
+      const nuevoTitulo = editTitleInput.value.trim() || "Sin título";
+      const nuevoTexto = editBodyInput.value.trim() || "";
+      const nuevaFotoArchivo = editPhotoInput.files[0];
+
+      saveEditBtn.disabled = true;
+      saveEditBtn.textContent = "Guardando...";
+
+      try {
+        let nuevaFotoUrl = currentItem.foto;
+        if (nuevaFotoArchivo) {
+          nuevaFotoUrl = await uploadPhotoAndGetUrl(nuevaFotoArchivo);
+        }
+
+        await updateDoc(doc(db, "galleryCards", currentItem.id), {
+          foto: nuevaFotoUrl,
+          titulo: nuevoTitulo,
+          texto: nuevoTexto,
+          actualizadoEn: serverTimestamp()
+        });
+
+        closeEditModal();
+        showStatus("Cambios guardados en tiempo real.", "ok");
+      } catch (err) {
+        console.error(err);
+        showStatus(`No se pudieron guardar los cambios: ${err.message}`, "error");
+      } finally {
+        saveEditBtn.disabled = false;
+        saveEditBtn.textContent = "Guardar cambios";
+      }
+    });
+
+    cancelEditBtn.addEventListener("click", closeEditModal);
+    editModal.addEventListener("click", (e) => {
+      if (e.target === editModal) closeEditModal();
+    });
+
+    onSnapshot(
+      galleryCol,
+      (snapshot) => {
+        cardsData = snapshot.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => {
+            const orderA = typeof a.orden === "number" ? a.orden : (a.creadoEn?.toMillis?.() ?? Number.MAX_SAFE_INTEGER);
+            const orderB = typeof b.orden === "number" ? b.orden : (b.creadoEn?.toMillis?.() ?? Number.MAX_SAFE_INTEGER);
+            return orderA - orderB;
+          });
+        renderGallery();
+      },
+      (err) => {
+        console.error(err);
+        renderEmptyState();
+        showStatus(`Error de conexión con Firestore: ${err.message}`, "error");
+      }
+    );
+
+    syncCodeCardsToFirestore();
+  </script>
+</body>
+</html>
