@@ -531,7 +531,7 @@
       <div id="gallery" class="gallery">
         <div class="empty-state">
           <h3>Conectando con la galería...</h3>
-          <p>Cargando fotos compartidas desde la nube.</p>
+          <p>Cargando fotos compartidas desde Firestore.</p>
         </div>
       </div>
     </div>
@@ -597,12 +597,6 @@
       onSnapshot,
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-    import {
-      getStorage,
-      ref,
-      uploadBytes,
-      getDownloadURL
-    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-storage.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDdVeG5fNRm2EQoRxTVhKLGByID_yCObNM",
@@ -616,27 +610,26 @@
 
     // =========================================================================
     // AGREGA O MODIFICA AQUÍ TUS FOTOS Y TEXTOS DIRECTAMENTE DESDE EL CÓDIGO.
-    // Mantén un "id" único por cada tarjeta para que se actualice sin duplicarse.
     // =========================================================================
     const FOTOS_DESDE_CODIGO = [
       {
         id: "codigo-foto-1",
-        foto: "imagen1.jpg",
-        titulo: "Título de la foto 1",
-        texto: "Escribe aquí el texto que quieres que salga al tocar la foto 1.",
+        foto: "la primera.jpg",
+        titulo: "La primera",
+        texto: "Escribe aquí el texto que quieres que salga al tocar la primera foto.",
         orden: 1
       },
       {
         id: "codigo-foto-2",
-        foto: "imagen2.jpg",
-        titulo: "Título de la foto 2",
-        texto: "Escribe aquí el texto que quieres que salga al tocar la foto 2.",
+        foto: "imagen1.jpg",
+        titulo: "Imagen 1",
+        texto: "Escribe aquí el texto que quieres que salga al tocar esta foto.",
         orden: 2
       },
       {
         id: "codigo-foto-3",
-        foto: "la primera.jpg",
-        titulo: "Título de la foto 3",
+        foto: "imagen2.jpg",
+        titulo: "Imagen 2",
         texto: "Edita o agrega más objetos aquí para cambiar la galería desde el código.",
         orden: 3
       }
@@ -644,7 +637,6 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-    const storage = getStorage(app);
     const galleryCol = collection(db, "galleryCards");
 
     const gallery = document.getElementById("gallery");
@@ -674,7 +666,7 @@
       statusMsg.className = `status-msg show ${type}`;
     }
 
-    function compressImageToBlob(file, maxDimension = 1280, quality = 0.82) {
+    function compressImageToDataUrl(file, maxDimension = 680, quality = 0.68) {
       return new Promise((resolve, reject) => {
         if (!file || !file.type.startsWith("image/")) {
           reject(new Error("El archivo seleccionado no es una imagen válida."));
@@ -704,17 +696,19 @@
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, width, height);
 
-            canvas.toBlob(
-              (blob) => {
-                if (blob) resolve(blob);
-                else resolve(file);
-              },
-              "image/jpeg",
-              quality
-            );
+            try {
+              const compressed = canvas.toDataURL("image/jpeg", quality);
+              if (compressed.length > 850000) {
+                reject(new Error("La imagen sigue siendo muy pesada para Firestore. Prueba con otra más ligera."));
+                return;
+              }
+              resolve(compressed);
+            } catch {
+              resolve(event.target.result);
+            }
           };
 
-          img.onerror = () => resolve(file);
+          img.onerror = () => resolve(event.target.result);
           img.src = event.target.result;
         };
 
@@ -722,16 +716,6 @@
       });
     }
 
-    async function uploadPhotoAndGetUrl(file) {
-      const blob = await compressImageToBlob(file);
-      const safeName = (file.name || "foto").replace(/[^a-zA-Z0-9._-]/g, "_");
-      const filePath = `gallery/${Date.now()}_${safeName}.jpg`;
-      const storageRef = ref(storage, filePath);
-      await uploadBytes(storageRef, blob, { contentType: "image/jpeg" });
-      return await getDownloadURL(storageRef);
-    }
-
-    // Sincroniza las tarjetas definidas en FOTOS_DESDE_CODIGO hacia Firestore
     async function syncCodeCardsToFirestore() {
       if (!FOTOS_DESDE_CODIGO.length) return;
       try {
@@ -977,12 +961,12 @@
       const texto = bodyInput.value.trim() || "Toca de nuevo para ocultar este texto.";
 
       addSubmitBtn.disabled = true;
-      addSubmitBtn.textContent = "Subiendo foto...";
+      addSubmitBtn.textContent = "Guardando foto...";
 
       try {
-        const fotoUrl = await uploadPhotoAndGetUrl(file);
+        const fotoComprimida = await compressImageToDataUrl(file);
         await addDoc(galleryCol, {
-          foto: fotoUrl,
+          foto: fotoComprimida,
           titulo,
           texto,
           orden: Date.now(),
@@ -991,10 +975,10 @@
         });
 
         addForm.reset();
-        showStatus("¡Foto subida y sincronizada en tiempo real!", "ok");
+        showStatus("¡Foto guardada y sincronizada en Firestore!", "ok");
       } catch (err) {
         console.error(err);
-        showStatus(`Error al subir: ${err.message}`, "error");
+        showStatus(`Error al guardar: ${err.message}`, "error");
       } finally {
         addSubmitBtn.disabled = false;
         addSubmitBtn.textContent = "Agregar a la galería";
@@ -1016,13 +1000,13 @@
       saveEditBtn.textContent = "Guardando...";
 
       try {
-        let nuevaFotoUrl = currentItem.foto;
+        let nuevaFoto = currentItem.foto;
         if (nuevaFotoArchivo) {
-          nuevaFotoUrl = await uploadPhotoAndGetUrl(nuevaFotoArchivo);
+          nuevaFoto = await compressImageToDataUrl(nuevaFotoArchivo);
         }
 
         await updateDoc(doc(db, "galleryCards", currentItem.id), {
-          foto: nuevaFotoUrl,
+          foto: nuevaFoto,
           titulo: nuevoTitulo,
           texto: nuevoTexto,
           actualizadoEn: serverTimestamp()
